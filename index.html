@@ -1655,19 +1655,7 @@
         ],
       };
 
-      const defaultState = {
-        settings: {
-          openlistUrl: 'http://192.168.1.100:5244',
-          username: '',
-          password: '',
-          rootPath: '/NAS/Movies',
-          autoResume: true,
-          autoNext: true,
-          autoRemux: true,
-          defaultSpeed: 1,
-          demoMode: true,
-        },
-        token: '',
+      const DEMO_SEED = {
         progress: {
           '/NAS/Movies/Interstellar.2014.4K.HDR.mp4': { time: 2742, duration: 10140, updatedAt: Date.now() - 3600e3 * 2 },
           '/NAS/Movies/Dune.Part.Two.2024.1080p.mp4': { time: 4120, duration: 9960, updatedAt: Date.now() - 3600e3 * 9 },
@@ -1682,12 +1670,39 @@
           { path: '/NAS/Movies/Dune.Part.Two.2024.1080p.mp4', name: 'Dune.Part.Two.2024.1080p.mp4', size: 5420000000, duration: 9960, time: 4120, updatedAt: Date.now() - 3600e3 * 9 },
           { path: '/NAS/Series/Planet.Earth.III.S01E01.mp4', name: 'Planet.Earth.III.S01E01.mp4', size: 2150000000, duration: 3480, time: 1185, updatedAt: Date.now() - 3600e3 * 24 },
         ],
+      };
+
+      const DEMO_PATHS = new Set(Object.values(DEMO_TREE).flatMap((l) => l).map((it) => it.name));
+      const LEGACY_DEMO_PATHS = new Set([
+        '/NAS/Movies/Interstellar.2014.4K.HDR.mp4',
+        '/NAS/Movies/Dune.Part.Two.2024.1080p.mp4',
+        '/NAS/Movies/Spirited.Away.Remastered.mp4',
+        '/NAS/Series/Planet.Earth.III.S01E01.mp4',
+      ]);
+
+      const defaultState = {
+        settings: {
+          openlistUrl: 'http://192.168.1.100:5244',
+          username: '',
+          password: '',
+          rootPath: '/NAS/Movies',
+          autoResume: true,
+          autoNext: true,
+          autoRemux: true,
+          defaultSpeed: 1,
+          demoMode: true,
+        },
+        token: '',
+        progress: {},
+        favorites: [],
+        history: [],
         viewLayout: 'grid',
       };
 
       let state = loadState();
       let hasBackend = false;
       let hasFfmpeg = false;
+      let lastDirError = '';
       let currentTab = 'home';
       let currentColTab = 'favorites';
       let currentPath = state.settings.rootPath || '/';
@@ -1768,6 +1783,7 @@
                 favorites: state.favorites,
                 history: state.history,
                 settings: state.settings,
+                token: state.token,
               }),
             }).catch(() => {});
           }, 500);
@@ -1897,7 +1913,7 @@
         });
         if (data.code === 200 && data.data?.token) {
           state.token = data.data.token;
-          saveState(false);
+          saveState(true);
           return true;
         }
         throw new Error(data.message || 'OpenList 登录失败');
@@ -1926,6 +1942,12 @@
         }));
       }
 
+      function scrubDemoItems() {
+        state.favorites = (state.favorites || []).filter((p) => !LEGACY_DEMO_PATHS.has(p));
+        state.history = (state.history || []).filter((h) => !LEGACY_DEMO_PATHS.has(h.path));
+        for (const p of LEGACY_DEMO_PATHS) delete state.progress[p];
+      }
+
       async function detectBackend() {
         try {
           if (location.protocol === 'http:' || location.protocol === 'https:') {
@@ -1944,14 +1966,19 @@
                   const remote = await sres.json();
                   if (remote && Object.keys(remote.settings || {}).length > 0) {
                     state.settings = { ...state.settings, ...remote.settings };
-                    state.progress = { ...state.progress, ...(remote.progress || {}) };
-                    state.favorites = Array.isArray(remote.favorites) ? remote.favorites : state.favorites;
-                    state.history = Array.isArray(remote.history) ? remote.history : state.history;
+                    state.progress = { ...(remote.progress || {}) };
+                    state.favorites = Array.isArray(remote.favorites) ? remote.favorites : [];
+                    state.history = Array.isArray(remote.history) ? remote.history : [];
+                    if (remote.token) state.token = remote.token;
                   } else {
                     state.settings.demoMode = false;
                     state.settings.openlistUrl = `${location.protocol}//${location.hostname}:5244`;
                   }
                 } catch (e) {}
+                if (!state.settings.demoMode) {
+                  scrubDemoItems();
+                  saveState(false);
+                }
                 updateModeUI();
                 return;
               }
@@ -1960,6 +1987,11 @@
         } catch (e) {}
         hasBackend = false;
         hasFfmpeg = false;
+        if (state.settings.demoMode && state.history.length === 0 && state.favorites.length === 0) {
+          state.progress = JSON.parse(JSON.stringify(DEMO_SEED.progress));
+          state.favorites = [...DEMO_SEED.favorites];
+          state.history = JSON.parse(JSON.stringify(DEMO_SEED.history));
+        }
         document.getElementById('backendBadge').textContent = '预览模式';
         updateModeUI();
       }
@@ -2049,7 +2081,23 @@
           `;
           cacheMap[heroItem.path] = heroItem;
         } else {
-          heroContainer.innerHTML = '';
+          heroContainer.innerHTML = `
+            <div class="hero" style="min-height:176px; cursor:default;">
+              <div class="hero-bg" style="background: radial-gradient(circle at 82% 18%, rgba(45,212,191,0.18) 0%, transparent 52%), linear-gradient(145deg, #172026 0%, #0f1318 100%);"></div>
+              <div class="hero-scrim"></div>
+              <div class="hero-content">
+                <div class="hero-meta">
+                  <span class="tag accent">${lastDirError ? '需要登录 OpenList' : '等待载入影库'}</span>
+                </div>
+                <h1 class="hero-title">${lastDirError ? '请先登录 OpenList' : '打开影库开始观影'}</h1>
+                <div class="hero-sub">${escapeHtml(lastDirError || '前往「设置」填入 OpenList 账号密码，或直接浏览根目录。')}</div>
+                <div class="hero-actions">
+                  <button class="btn-primary" data-jump="settings">前往设置连接</button>
+                  <button class="btn-ghost" data-open-dir="/">浏览根目录</button>
+                </div>
+              </div>
+            </div>
+          `;
         }
 
         // Continue watching carousel
@@ -2184,13 +2232,16 @@
         document.getElementById('folderSection').innerHTML = '';
         try {
           dirItems = await listDirectory(currentPath);
+          lastDirError = '';
           renderLibrary();
           if (currentTab === 'home') renderHome();
         } catch (err) {
+          lastDirError = err.message || '无法读取目录';
+          if (currentTab === 'home') renderHome();
           document.getElementById('videoContainer').innerHTML = `
             <div class="empty">
               <div class="empty-title">无法读取目录</div>
-              <div style="margin-bottom:14px;">${escapeHtml(err.message)}</div>
+              <div style="margin-bottom:14px;">${escapeHtml(lastDirError)}</div>
               <button class="btn-ghost" data-jump="settings">检查 OpenList 设置</button>
             </div>`;
         }

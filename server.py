@@ -140,7 +140,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
             try:
                 incoming = json.loads(body.decode("utf-8"))
                 current = load_data()
-                for key in ("progress", "favorites", "history", "settings"):
+                for key in ("progress", "favorites", "history", "settings", "token"):
                     if key in incoming:
                         current[key] = incoming[key]
                 save_data(current)
@@ -152,6 +152,12 @@ class CineHubHandler(BaseHTTPRequestHandler):
             return self.proxy_openlist(path[len("/api/openlist"):], body)
 
         return self.send_json({"ok": False, "error": "Not found"}, 404)
+
+    def resolve_token(self, qs):
+        tok = qs.get("token", [""])[0]
+        if tok:
+            return tok
+        return load_data().get("token", "")
 
     def proxy_openlist(self, subpath, body):
         # Allow client to override target OpenList base URL via header if needed
@@ -185,7 +191,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
     def handle_stream(self, qs):
         file_path = unquote(qs.get("path", [""])[0])
         sign = qs.get("sign", [""])[0]
-        token = qs.get("token", [""])[0]
+        token = self.resolve_token(qs)
         if not file_path:
             return self.send_json({"error": "missing path"}, 400)
         direct_url = get_openlist_direct_url(file_path, sign=sign, token=token)
@@ -212,6 +218,12 @@ class CineHubHandler(BaseHTTPRequestHandler):
                     self.wfile.write(chunk)
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except HTTPError as e:
+            sys.stderr.write(f"[CineHub] stream HTTP {e.code} for {file_path}\n")
+            try:
+                self.send_json({"error": f"OpenList returned HTTP {e.code}"}, e.code if e.code in (401, 403, 404) else 502)
+            except Exception:
+                pass
         except Exception as e:
             try:
                 self.send_json({"error": str(e)}, 502)
@@ -224,7 +236,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
             return self.send_json({"error": "Termux 未安装 ffmpeg，请执行 pkg install ffmpeg"}, 501)
         file_path = unquote(qs.get("path", [""])[0])
         sign = qs.get("sign", [""])[0]
-        token = qs.get("token", [""])[0]
+        token = self.resolve_token(qs)
         start = qs.get("ss", ["0"])[0]
         if not file_path:
             return self.send_json({"error": "missing path"}, 400)
@@ -277,7 +289,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
             return self.send_json({"error": "ffmpeg not available"}, 404)
         file_path = unquote(qs.get("path", [""])[0])
         sign = qs.get("sign", [""])[0]
-        token = qs.get("token", [""])[0]
+        token = self.resolve_token(qs)
         if not file_path:
             return self.send_json({"error": "missing path"}, 400)
         key = hashlib.md5(file_path.encode("utf-8")).hexdigest()
@@ -291,7 +303,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
                 "-y", thumb_file,
             ]
             try:
-                subprocess.run(cmd, timeout=15, check=True)
+                subprocess.run(cmd, timeout=15, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except Exception:
                 return self.send_json({"error": "thumb failed"}, 404)
         with open(thumb_file, "rb") as f:
