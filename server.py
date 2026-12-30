@@ -23,6 +23,8 @@ import subprocess
 import sys
 import hashlib
 import mimetypes
+import threading
+import time
 
 PORT = int(os.environ.get("PORT", "8090"))
 OPENLIST_URL = os.environ.get("OPENLIST_URL", "http://127.0.0.1:5244").rstrip("/")
@@ -30,6 +32,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "data.json")
 THUMB_DIR = os.path.join(BASE_DIR, ".thumbs")
 FFMPEG_BIN = shutil.which("ffmpeg")
+
+URL_CACHE_TTL = 120
+URL_CACHE_MAX = 256
+_URL_CACHE = {}
+_URL_CACHE_LOCK = threading.Lock()
 
 os.makedirs(THUMB_DIR, exist_ok=True)
 
@@ -52,7 +59,14 @@ def save_data(data):
 
 
 def get_openlist_direct_url(path, sign="", token=""):
-    """Resolve an OpenList raw_url via /api/fs/get, fallback to /d/<path>."""
+    """Resolve an OpenList raw_url via /api/fs/get with TTL cache, fallback to /d/<path>."""
+    cache_key = (path, sign, token)
+    now = time.monotonic()
+    with _URL_CACHE_LOCK:
+        cached = _URL_CACHE.get(cache_key)
+        if cached and cached[1] > now:
+            return cached[0]
+
     try:
         api_url = f"{OPENLIST_URL}/api/fs/get"
         body = json.dumps({"path": path, "password": ""}).encode("utf-8")
@@ -62,10 +76,23 @@ def get_openlist_direct_url(path, sign="", token=""):
         req = Request(api_url, data=body, headers=headers, method="POST")
         with urlopen(req, timeout=10) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
-            if payload.get("code") == 200 and payload.get("data", {}).get("raw_url"):
-                raw = payload["data"]["raw_url"]
+            data = payload.get("data") or {}
+            if payload.get("code") == 200 and data.get("raw_url"):
+                raw = data["raw_url"]
                 if raw.startswith("/"):
-                    return OPENLIST_URL + raw
+                    raw = OPENLIST_URL + raw
+                data_sign = data.get("sign") or ""
+                if data_sign and "sign=" not in raw:
+                    sep = "&" if "?" in raw else "?"
+                    raw = f"{raw}{sep}sign={quote(data_sign)}"
+                with _URL_CACHE_LOCK:
+                    if len(_URL_CACHE) >= URL_CACHE_MAX:
+                        expired = [k for k, v in _URL_CACHE.items() if v[1] <= now]
+                        for k in expired:
+                            _URL_CACHE.pop(k, None)
+                        if len(_URL_CACHE) >= URL_CACHE_MAX:
+                            _URL_CACHE.pop(next(iter(_URL_CACHE)), None)
+                    _URL_CACHE[cache_key] = (raw, now + URL_CACHE_TTL)
                 return raw
     except Exception:
         pass
@@ -75,11 +102,16 @@ def get_openlist_direct_url(path, sign="", token=""):
     url = f"{OPENLIST_URL}/d{encoded}"
     if sign:
         url += f"?sign={quote(sign)}"
+        with _URL_CACHE_LOCK:
+            if len(_URL_CACHE) >= URL_CACHE_MAX:
+                _URL_CACHE.pop(next(iter(_URL_CACHE)), None)
+            _URL_CACHE[cache_key] = (url, now + URL_CACHE_TTL)
     return url
 
 
 class CineHubHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
 
     def log_message(self, format, *args):
         sys.stderr.write(f"[CineHub] {self.address_string()} - {format % args}\n")
@@ -87,7 +119,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
     def send_cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Range")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
 
     def send_json(self, obj, status=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -100,6 +132,15 @@ class CineHubHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.send_response(204)
+        self.send_cors()
+        self.end_headers()
+
+    def do_HEAD(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/stream":
+            return self.handle_stream(parse_qs(parsed.query), head_only=True)
+        self.send_response(405)
+        self.send_header("Content-Length", "0")
         self.send_cors()
         self.end_headers()
 
@@ -120,7 +161,7 @@ class CineHubHandler(BaseHTTPRequestHandler):
             return self.send_json(load_data())
 
         if path == "/stream":
-            return self.handle_stream(qs)
+            return self.handle_stream(qs, head_only=False)
 
         if path == "/remux":
             return self.handle_remux(qs)
@@ -159,6 +200,41 @@ class CineHubHandler(BaseHTTPRequestHandler):
             return tok
         return load_data().get("token", "")
 
+    def _client_redirect_url(self, direct_url):
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https" and direct_url.startswith("http://"):
+            return None
+        host_hdr = (self.headers.get("Host") or "").strip()
+        if not host_hdr:
+            return None
+        if host_hdr.startswith("["):
+            end = host_hdr.find("]")
+            if end == -1:
+                return None
+            client_host = host_hdr[1:end]
+        elif ":" in host_hdr:
+            client_host = host_hdr.rsplit(":", 1)[0]
+        else:
+            client_host = host_hdr
+        if not client_host:
+            return None
+
+        parsed = urlparse(direct_url)
+        target_host = parsed.hostname or ""
+        if target_host in ("127.0.0.1", "localhost", "0.0.0.0"):
+            formatted_host = f"[{client_host}]" if ":" in client_host else client_host
+            netloc = formatted_host
+            if parsed.port is not None:
+                netloc = f"{netloc}:{parsed.port}"
+            if parsed.username is not None:
+                userinfo = quote(parsed.username, safe="")
+                if parsed.password is not None:
+                    userinfo += ":" + quote(parsed.password, safe="")
+                netloc = f"{userinfo}@{netloc}"
+            return parsed._replace(netloc=netloc).geturl()
+        if target_host == client_host:
+            return direct_url
+        return None
+
     def proxy_openlist(self, subpath, body):
         # Allow client to override target OpenList base URL via header if needed
         target_base = self.headers.get("X-OpenList-Target", OPENLIST_URL).rstrip("/")
@@ -188,18 +264,29 @@ class CineHubHandler(BaseHTTPRequestHandler):
         except URLError as e:
             self.send_json({"code": 502, "message": f"无法连接 OpenList ({target_base}): {e.reason}"}, 502)
 
-    def handle_stream(self, qs):
+    def handle_stream(self, qs, head_only=False):
         file_path = unquote(qs.get("path", [""])[0])
         sign = qs.get("sign", [""])[0]
+        force_proxy = qs.get("proxy", ["0"])[0] == "1"
         token = self.resolve_token(qs)
         if not file_path:
             return self.send_json({"error": "missing path"}, 400)
         direct_url = get_openlist_direct_url(file_path, sign=sign, token=token)
+        if not force_proxy:
+            redir = self._client_redirect_url(direct_url)
+            if redir:
+                self.send_response(302)
+                self.send_header("Location", redir)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.send_cors()
+                self.end_headers()
+                return
         headers = {}
         range_hdr = self.headers.get("Range")
         if range_hdr:
             headers["Range"] = range_hdr
-        req = Request(direct_url, headers=headers, method="GET")
+        req = Request(direct_url, headers=headers, method="HEAD" if head_only else "GET")
         try:
             with urlopen(req, timeout=30) as resp:
                 self.send_response(resp.status)
@@ -211,8 +298,10 @@ class CineHubHandler(BaseHTTPRequestHandler):
                     self.send_header("Accept-Ranges", "bytes")
                 self.send_cors()
                 self.end_headers()
+                if head_only:
+                    return
                 while True:
-                    chunk = resp.read(256 * 1024)
+                    chunk = resp.read(64 * 1024)
                     if not chunk:
                         break
                     self.wfile.write(chunk)
