@@ -944,8 +944,20 @@
       display: none;
       flex-direction: column;
       touch-action: none;
+      overflow: hidden;
     }
     .player-modal.open { display: flex; }
+
+    /* Simulated landscape fullscreen for iPhone when Portrait Lock is enabled */
+    .player-modal.rotated {
+      inset: auto;
+      top: 50%;
+      left: 50%;
+      width: 100dvh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
+    }
 
     .player-stage {
       position: relative;
@@ -983,12 +995,13 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      z-index: 8;
+      z-index: 14;
       padding: 10px 18px;
       border-radius: 14px;
-      background: rgba(15, 18, 24, 0.78);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(15, 18, 24, 0.8);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.14);
       color: #fff;
       font-size: 14px;
       font-weight: 600;
@@ -1004,15 +1017,16 @@
 
     .speed-hold-pill {
       position: absolute;
-      top: calc(var(--safe-top) + 64px);
+      top: calc(var(--safe-top) + 60px);
       left: 50%;
       transform: translateX(-50%);
-      z-index: 9;
+      z-index: 15;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(0, 0, 0, 0.75);
-      border: 1px solid rgba(45, 212, 191, 0.4);
-      color: var(--accent);
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
       font-size: 12px;
       font-weight: 600;
       display: none;
@@ -1043,7 +1057,7 @@
       font-weight: 600;
     }
 
-    /* Player Chrome */
+    /* Player Chrome (Reference dark glass style) */
     .p-ui {
       position: absolute;
       inset: 0;
@@ -1059,76 +1073,152 @@
     .p-ui > * { pointer-events: auto; }
     .p-ui.hidden > * { pointer-events: none; }
 
-    .p-top {
+    /* Locked mode hides everything except the left lock toggle */
+    .p-ui.locked .p-top-wrap,
+    .p-ui.locked .p-bottom,
+    .p-ui.locked .p-side-right {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .p-ui.locked.hidden .p-side-left {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .p-ui.locked:not(.hidden) .p-side-left {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .p-top-wrap {
+      padding: max(8px, var(--safe-top)) max(18px, var(--safe-left, 0px)) 24px max(18px, var(--safe-right, 0px));
+      background: linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.28) 65%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: opacity 0.2s ease;
+    }
+    .player-modal.rotated .p-top-wrap {
+      padding: 12px 26px 24px 26px;
+    }
+
+    .p-statusbar {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: calc(var(--safe-top) + 12px) 14px 28px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.78) 0%, transparent 100%);
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.9);
+      line-height: 1.2;
+      padding: 0 4px;
+    }
+
+    .p-status-left, .p-status-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      color: rgba(255,255,255,0.88);
     }
 
     .p-title {
       flex: 1;
       min-width: 0;
-      font-size: 14px;
-      font-weight: 600;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.92);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .p-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
+    .p-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .p-top-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Circular dark glass button */
+    .p-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
       display: grid;
       place-items: center;
-      color: #fff;
-      background: rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(8px);
+      color: rgba(255, 255, 255, 0.95);
+      background: rgba(34, 38, 46, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       flex-shrink: 0;
+      transition: transform 0.12s, background 0.15s, border-color 0.15s;
     }
-    .p-btn:active { transform: scale(0.92); }
-    .p-btn svg { width: 19px; height: 19px; }
-
-    .p-pill {
-      height: 34px;
-      padding: 0 11px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(8px);
+    .p-circle:active { transform: scale(0.91); }
+    .p-circle:hover { background: rgba(58, 64, 76, 0.72); }
+    .p-circle svg { width: 20px; height: 20px; }
+    .p-circle.active {
+      background: rgba(255, 255, 255, 0.24);
+      border-color: rgba(255, 255, 255, 0.45);
       color: #fff;
-      font-size: 12px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-      flex-shrink: 0;
     }
-    .p-pill.active { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(45,212,191,0.35); }
 
+    /* Floating Side Buttons (Lock / Rotate) */
+    .p-side-left, .p-side-right {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 12;
+      transition: opacity 0.2s ease;
+    }
+    .p-side-left { left: max(18px, env(safe-area-inset-left, 0px)); }
+    .p-side-right { right: max(18px, env(safe-area-inset-right, 0px)); }
+    .player-modal.rotated .p-side-left { left: 26px; }
+    .player-modal.rotated .p-side-right { right: 26px; }
+
+    /* Bottom Area */
     .p-bottom {
-      padding: 36px 16px calc(var(--safe-bottom) + 14px);
-      background: linear-gradient(0deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 55%, transparent 100%);
+      padding: 34px max(18px, env(safe-area-inset-right, 0px)) max(14px, var(--safe-bottom)) max(18px, env(safe-area-inset-left, 0px));
+      background: linear-gradient(0deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.36) 60%, transparent 100%);
       display: flex;
       flex-direction: column;
       gap: 10px;
+      transition: opacity 0.2s ease;
+    }
+    .player-modal.rotated .p-bottom {
+      padding: 32px 26px 18px 26px;
     }
 
-    /* Scrubber */
+    /* Scrubber with white vertical pill thumb */
     .scrub-row {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      color: rgba(255,255,255,0.88);
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.92);
+    }
+
+    .scrub-time-btn {
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.92);
+      min-width: 44px;
+      text-align: center;
     }
 
     .scrubber {
       position: relative;
       flex: 1;
-      height: 28px;
+      height: 30px;
       display: flex;
       align-items: center;
       cursor: pointer;
@@ -1139,7 +1229,7 @@
       width: 100%;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.22);
       overflow: hidden;
     }
 
@@ -1148,7 +1238,7 @@
       left: 0;
       top: 0;
       bottom: 0;
-      background: rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.34);
       width: 0%;
     }
 
@@ -1157,7 +1247,7 @@
       left: 0;
       top: 0;
       bottom: 0;
-      background: var(--accent);
+      background: #ffffff;
       width: 0%;
     }
 
@@ -1166,36 +1256,82 @@
       top: 50%;
       left: 0%;
       transform: translate(-50%, -50%);
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 6px rgba(0,0,0,0.5);
+      width: 4px;
+      height: 18px;
+      border-radius: 999px;
+      background: #ffffff;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.65);
     }
 
+    /* 3-zone symmetric bottom bar matching reference */
     .p-controls {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
     }
 
     .p-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 14px;
     }
+    .p-group.left { justify-content: flex-start; }
+    .p-group.center { justify-content: center; gap: 18px; }
+    .p-group.right { justify-content: flex-end; gap: 16px; }
 
-    .p-play {
-      width: 46px;
-      height: 46px;
+    .p-icon-flat {
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
-      background: var(--accent);
-      color: var(--accent-text);
       display: grid;
       place-items: center;
+      color: rgba(255, 255, 255, 0.92);
+      transition: transform 0.12s, opacity 0.15s;
+      flex-shrink: 0;
     }
-    .p-play svg { width: 22px; height: 22px; }
+    .p-icon-flat:active { transform: scale(0.88); opacity: 0.7; }
+    .p-icon-flat svg { width: 22px; height: 22px; }
+
+    .p-speed-text {
+      height: 36px;
+      padding: 0 6px;
+      color: rgba(255, 255, 255, 0.94);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .p-speed-text:active { opacity: 0.65; }
+
+    /* Prominent center glass pill Play/Pause */
+    .p-play {
+      width: 68px;
+      height: 52px;
+      border-radius: 26px;
+      background: rgba(74, 80, 92, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s, background 0.15s;
+      flex-shrink: 0;
+    }
+    .p-play:active { transform: scale(0.93); background: rgba(96, 104, 118, 0.78); }
+    .p-play svg { width: 25px; height: 25px; }
+
+    /* Mobile narrow portrait adjustments so nothing crowds */
+    @media (max-width: 460px) {
+      .player-modal:not(.rotated) .p-group.left,
+      .player-modal:not(.rotated) .p-group.right { gap: 4px; }
+      .player-modal:not(.rotated) .p-group.center { gap: 8px; }
+      .player-modal:not(.rotated) .p-play { width: 58px; height: 46px; border-radius: 23px; }
+      .player-modal:not(.rotated) .p-circle { width: 38px; height: 38px; }
+      .player-modal:not(.rotated) .p-icon-flat { width: 32px; height: 32px; }
+    }
 
     /* Action Sheet / Popover */
     .sheet-mask {
@@ -1467,6 +1603,20 @@
           </div>
           <div class="setting-row">
             <div>
+              <div class="setting-label">打开自动全屏播放</div>
+              <div class="setting-desc">点击影片后立即进入全屏观影（保留自定义按钮）</div>
+            </div>
+            <button class="switch on" id="swAutoFull" aria-label="打开自动全屏播放"></button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">打开自动横屏播放</div>
+              <div class="setting-desc">竖屏锁开启时自动旋转播放器为全屏横屏</div>
+            </div>
+            <button class="switch" id="swAutoLand" aria-label="打开自动横屏播放"></button>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">默认播放倍速</div>
               <div class="setting-desc">新打开影片时的初始速度</div>
             </div>
@@ -1540,21 +1690,57 @@
       </div>
 
       <div class="p-ui" id="playerUI">
-        <div class="p-top">
-          <button class="p-btn" id="pCloseBtn" aria-label="返回">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
-          </button>
-          <div class="p-title" id="pTitle">视频标题</div>
-          <button class="p-pill" id="pRemuxBtn" title="切换直连/转封装" style="display:none;">转封装</button>
-          <button class="p-pill" id="pExternalBtn" title="外部播放器打开">外部打开</button>
-          <button class="p-btn" id="pFavBtn" aria-label="收藏">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>
-          </button>
+        <!-- Top Status Bar + Circular Controls -->
+        <div class="p-top-wrap">
+          <div class="p-statusbar">
+            <div class="p-status-left tabular" id="pClock">00:00</div>
+            <div class="p-title" id="pTitle">视频标题</div>
+            <div class="p-status-right tabular" id="pNetStatus">
+              <span id="pQualityText">HD</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
+            </div>
+          </div>
+          <div class="p-top">
+            <button class="p-circle" id="pCloseBtn" aria-label="关闭">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+            <div class="p-top-right">
+              <button class="p-circle" id="pAirplayBtn" aria-label="隔空播放" title="AirPlay 投屏">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/><path d="m12 15 5 6H7l5-6z" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button class="p-circle" id="pFitBtn" aria-label="画面比例" title="切换画面缩放">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 10V8h2m8 6v2h-2"/></svg>
+              </button>
+              <button class="p-circle" id="pPipBtn" aria-label="画中画" title="画中画">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="11" y="10" width="8" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg>
+              </button>
+            </div>
+          </div>
         </div>
 
+        <!-- Floating Middle-Left Lock Button -->
+        <button class="p-circle p-side-left" id="pLockBtn" aria-label="锁定屏幕" title="锁屏防误触">
+          <svg id="pLockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9.5" stroke-dasharray="1.8 2.8" opacity="0.8"/>
+            <rect x="8.8" y="11.2" width="6.4" height="5" rx="1.2" fill="currentColor" stroke="none"/>
+            <path d="M10 11.2V9.4a2 2 0 1 1 4 0v1.8"/>
+          </svg>
+        </button>
+
+        <!-- Floating Middle-Right Rotate Button -->
+        <button class="p-circle p-side-right" id="pRotateBtn" aria-label="横竖屏旋转" title="切换横屏/竖屏">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="7" width="8" height="12" rx="1.8"/>
+            <path d="M13 11h4.5A1.5 1.5 0 0 1 19 12.5v5a1.5 1.5 0 0 1-1.5 1.5H13"/>
+            <path d="M14.5 4.5a6.5 6.5 0 0 1 5.2 4"/>
+            <path d="m19.9 6.2-.2 2.3-2.2-.8"/>
+          </svg>
+        </button>
+
+        <!-- Bottom Scrubber + 3-Zone Symmetric Controls -->
         <div class="p-bottom">
           <div class="scrub-row tabular">
-            <span id="pCurrent">00:00</span>
+            <span class="scrub-time-btn" id="pCurrent">00:00</span>
             <div class="scrubber" id="scrubber">
               <div class="scrub-track">
                 <div class="scrub-buffer" id="scrubBuffer"></div>
@@ -1562,35 +1748,38 @@
               </div>
               <div class="scrub-thumb" id="scrubThumb"></div>
             </div>
-            <span id="pDuration">00:00</span>
+            <button class="scrub-time-btn" id="pDuration" title="切换剩余时间">00:00</button>
           </div>
 
           <div class="p-controls">
-            <div class="p-group">
-              <button class="p-btn" id="pPrevBtn" title="上一集">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            <div class="p-group left">
+              <button class="p-icon-flat" id="pListBtn" aria-label="播放列表" title="选集/播放列表">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="7" r="1" fill="currentColor" stroke="none"/><path d="M9 7h11"/><circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><path d="M9 12h11"/><circle cx="5" cy="17" r="1" fill="currentColor" stroke="none"/><path d="M9 17h11"/></svg>
               </button>
-              <button class="p-btn" id="pBack10Btn" title="后退10秒">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 17a6 6 0 1 0-6-6"/><path d="m2 8 3 3 3-3"/><text x="12" y="15" font-size="7" fill="currentColor" stroke="none" text-anchor="middle" font-weight="700">10</text></svg>
+              <button class="p-speed-text tabular" id="pSpeedBtn" title="播放倍速">1x</button>
+            </div>
+
+            <div class="p-group center">
+              <button class="p-circle" id="pBack10Btn" aria-label="后退10秒" title="后退10秒">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5a8 8 0 1 0 7.7 5.8"/><path d="M12 2.5v4l-3-2z" fill="currentColor" stroke="none"/><text x="12" y="15.2" font-size="8" fill="currentColor" stroke="none" text-anchor="middle" font-weight="700" font-family="-apple-system,sans-serif">10</text></svg>
               </button>
-              <button class="p-play" id="pPlayBtn" title="播放/暂停">
-                <svg id="pPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <button class="p-play" id="pPlayBtn" aria-label="播放/暂停" title="播放/暂停">
+                <svg id="pPlayIcon" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
               </button>
-              <button class="p-btn" id="pFwd10Btn" title="前进10秒">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 17a6 6 0 1 1 6-6"/><path d="m22 8-3 3-3-3"/><text x="12" y="15" font-size="7" fill="currentColor" stroke="none" text-anchor="middle" font-weight="700">10</text></svg>
-              </button>
-              <button class="p-btn" id="pNextBtn" title="下一集">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+              <button class="p-circle" id="pFwd10Btn" aria-label="前进10秒" title="前进10秒">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5a8 8 0 1 1-7.7 5.8"/><path d="M12 2.5v4l3-2z" fill="currentColor" stroke="none"/><text x="12" y="15.2" font-size="8" fill="currentColor" stroke="none" text-anchor="middle" font-weight="700" font-family="-apple-system,sans-serif">10</text></svg>
               </button>
             </div>
-            <div class="p-group">
-              <button class="p-pill tabular" id="pSpeedBtn">1.0x</button>
-              <button class="p-pill" id="pFitBtn">适应</button>
-              <button class="p-btn" id="pPipBtn" title="画中画">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="6" height="5" rx="1" fill="currentColor"/></svg>
+
+            <div class="p-group right">
+              <button class="p-icon-flat" id="pExternalBtn" aria-label="外部播放器/字幕" title="外部打开 / 复制链接">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
               </button>
-              <button class="p-btn" id="pFullBtn" title="全屏">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+              <button class="p-icon-flat" id="pAudioBtn" aria-label="音频/静音" title="音频与静音">
+                <svg id="pAudioIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 11v2M10.7 8.5v7M13.3 9.5v5M16 11v2"/></svg>
+              </button>
+              <button class="p-icon-flat" id="pMoreBtn" aria-label="更多设置" title="更多设置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               </button>
             </div>
           </div>
@@ -1689,6 +1878,8 @@
           autoResume: true,
           autoNext: true,
           autoRemux: true,
+          autoFullscreen: true,
+          autoLandscape: false,
           defaultSpeed: 1,
           demoMode: true,
         },
@@ -1742,8 +1933,20 @@
       const pPlayIcon = document.getElementById('pPlayIcon');
       const pSpeedBtn = document.getElementById('pSpeedBtn');
       const pFitBtn = document.getElementById('pFitBtn');
-      const pFavBtn = document.getElementById('pFavBtn');
-      const pRemuxBtn = document.getElementById('pRemuxBtn');
+      const pClock = document.getElementById('pClock');
+      const pQualityText = document.getElementById('pQualityText');
+      const pLockBtn = document.getElementById('pLockBtn');
+      const pLockIcon = document.getElementById('pLockIcon');
+      const pRotateBtn = document.getElementById('pRotateBtn');
+      const pAirplayBtn = document.getElementById('pAirplayBtn');
+      const pListBtn = document.getElementById('pListBtn');
+      const pAudioBtn = document.getElementById('pAudioBtn');
+      const pAudioIcon = document.getElementById('pAudioIcon');
+      const pMoreBtn = document.getElementById('pMoreBtn');
+      let screenLocked = false;
+      let isRotated = false;
+      let showRemaining = false;
+      let clockTimer = null;
       const osdCenter = document.getElementById('osdCenter');
       const speedHoldPill = document.getElementById('speedHoldPill');
       const brightnessOverlay = document.getElementById('brightnessOverlay');
@@ -2014,6 +2217,8 @@
         document.getElementById('swResume').classList.toggle('on', !!state.settings.autoResume);
         document.getElementById('swAutoNext').classList.toggle('on', !!state.settings.autoNext);
         document.getElementById('swRemux').classList.toggle('on', !!state.settings.autoRemux);
+        document.getElementById('swAutoFull').classList.toggle('on', state.settings.autoFullscreen !== false);
+        document.getElementById('swAutoLand').classList.toggle('on', !!state.settings.autoLandscape);
       }
 
       function buildThumbHTML(item) {
@@ -2352,17 +2557,35 @@
         if (currentTab === 'collections') renderCollections();
       }
 
-      // ===== PLAYER LOGIC =====
+      function updateClock() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        pClock.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function updateLockUI() {
+        playerUI.classList.toggle('locked', screenLocked);
+        pLockBtn.classList.toggle('active', screenLocked);
+        pLockIcon.innerHTML = screenLocked
+          ? `<circle cx="12" cy="12" r="9.5" stroke-dasharray="1.8 2.8" opacity="0.9"/><rect x="8.8" y="11.2" width="6.4" height="5" rx="1.2" fill="currentColor" stroke="none"/><path d="M10 11.2V9.4a2 2 0 1 1 4 0v1.8"/>`
+          : `<circle cx="12" cy="12" r="9.5" stroke-dasharray="1.8 2.8" opacity="0.7"/><rect x="8.8" y="11.2" width="6.4" height="5" rx="1.2" fill="currentColor" stroke="none"/><path d="M10 11.2V9.4a2 2 0 0 1 3.8-0.9"/>`;
+      }
+
+      function updateAudioIcon() {
+        const muted = videoEl.muted || videoEl.volume === 0;
+        pAudioIcon.innerHTML = muted
+          ? `<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>`
+          : `<circle cx="12" cy="12" r="9"/><path d="M8 11v2M10.7 8.5v7M13.3 9.5v5M16 11v2"/>`;
+      }
+
       function updatePlayerFavIcon() {
-        if (!activeItem) return;
-        const on = state.favorites.includes(activeItem.path);
-        pFavBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="${on ? '#fbbf24' : 'none'}" stroke="${on ? '#fbbf24' : 'currentColor'}" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>`;
+        // Favorite status is shown in the Gear menu sheet.
       }
 
       function updatePlayIcon(playing) {
         pPlayIcon.innerHTML = playing
-          ? '<path d="M7 5h4v14H7zm6 0h4v14h-4z"/>'
-          : '<path d="M8 5v14l11-7z"/>';
+          ? '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>'
+          : '<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5a.8.8 0 0 0-1.2.7z"/>';
       }
 
       function getCurrentPlayTime() {
@@ -2401,7 +2624,7 @@
         const dur = getCurrentDuration();
         const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
         pCurrent.textContent = formatTime(cur);
-        pDuration.textContent = formatTime(dur);
+        pDuration.textContent = showRemaining && dur > 0 ? '-' + formatTime(Math.max(0, dur - cur)) : formatTime(dur);
         scrubFill.style.width = pct + '%';
         scrubThumb.style.left = pct + '%';
         if (activeMode !== 'demo' && videoEl.buffered.length > 0 && dur > 0) {
@@ -2461,18 +2684,50 @@
         saveState();
       }
 
+      function applyRotateState(on) {
+        isRotated = !!on;
+        playerModal.classList.toggle('rotated', isRotated);
+        pRotateBtn.classList.toggle('active', isRotated);
+      }
+
+      function enterAutoFullscreen() {
+        if (state.settings.autoFullscreen === false) return;
+        const reqFs = playerModal.requestFullscreen || playerModal.webkitRequestFullscreen;
+        if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+          try {
+            const p = reqFs.call(playerModal);
+            if (p && p.then) {
+              p.then(() => {
+                if (state.settings.autoLandscape) {
+                  screen.orientation?.lock?.('landscape').catch(() => {});
+                }
+              }).catch(() => {});
+            }
+          } catch (e) {}
+        }
+        // Fallback for iPhone Safari (portrait lock or no Fullscreen API)
+        if (state.settings.autoLandscape && window.innerHeight > window.innerWidth) {
+          applyRotateState(true);
+        }
+      }
+
       function openPlayer(path, forceMode = '') {
         const item = cacheMap[path] || { path, name: path.split('/').pop(), demo: state.settings.demoMode };
         activeItem = item;
         remuxOffset = 0;
+        screenLocked = false;
+        updateLockUI();
+        updateAudioIcon();
         currentSpeed = Number(state.settings.defaultSpeed) || 1;
-        pSpeedBtn.textContent = currentSpeed.toFixed(currentSpeed % 1 === 0 ? 1 : 2).replace(/0$/, '') + 'x';
+        pSpeedBtn.textContent = (currentSpeed % 1 === 0 ? String(currentSpeed) : currentSpeed.toFixed(2).replace(/0$/, '')) + 'x';
         pTitle.textContent = cleanName(item.name);
+        pQualityText.textContent = qualityTag(item.name);
         playerError.classList.remove('show');
-        updatePlayerFavIcon();
+        updateClock();
+        clearInterval(clockTimer);
+        clockTimer = setInterval(updateClock, 20000);
 
         const isRemuxExt = REMUX_EXTS.includes(extOf(item.name));
-        pRemuxBtn.style.display = hasBackend && hasFfmpeg && !item.demo ? 'inline-flex' : 'none';
 
         // Pick engine mode
         if (item.demo || state.settings.demoMode) {
@@ -2482,14 +2737,13 @@
         } else {
           activeMode = 'direct';
         }
-        pRemuxBtn.classList.toggle('active', activeMode === 'remux');
-        pRemuxBtn.textContent = activeMode === 'remux' ? '转封装中' : '转封装';
 
         const saved = state.settings.autoResume ? state.progress[item.path] : null;
         const startAt = saved && saved.time > 3 && (!saved.duration || saved.time < saved.duration * 0.96) ? saved.time : 0;
 
         playerModal.classList.add('open');
         document.body.style.overflow = 'hidden';
+        enterAutoFullscreen();
 
         if (activeMode === 'demo') {
           videoEl.pause();
@@ -2532,11 +2786,21 @@
       function closePlayer() {
         persistProgress();
         clearInterval(saveTimer);
+        clearInterval(clockTimer);
         clearTimeout(uiTimer);
         stopDemoLoop();
         videoEl.pause();
         videoEl.removeAttribute('src');
         videoEl.load();
+        screenLocked = false;
+        updateLockUI();
+        applyRotateState(false);
+        try { screen.orientation?.unlock?.(); } catch (e) {}
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        } else if (document.webkitFullscreenElement) {
+          try { document.webkitExitFullscreen?.(); } catch (e) {}
+        }
         playerModal.classList.remove('open');
         document.body.style.overflow = '';
         activeItem = null;
@@ -2660,23 +2924,26 @@
         }
       });
 
-      // Scrubber dragging
+      // Scrubber dragging (handles 90deg CSS rotated landscape mode cleanly)
       let scrubbing = false;
-      function scrubFromClientX(clientX) {
+      function scrubFromPointer(e) {
         const rect = scrubber.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const ratio = isRotated
+          ? Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+          : Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         const dur = getCurrentDuration();
         setCurrentPlayTime(ratio * dur);
       }
       scrubber.addEventListener('pointerdown', (e) => {
+        if (screenLocked) return;
         scrubbing = true;
         scrubber.setPointerCapture(e.pointerId);
-        scrubFromClientX(e.clientX);
+        scrubFromPointer(e);
         showUI(false);
       });
       scrubber.addEventListener('pointermove', (e) => {
         if (!scrubbing) return;
-        scrubFromClientX(e.clientX);
+        scrubFromPointer(e);
       });
       scrubber.addEventListener('pointerup', () => {
         if (!scrubbing) return;
@@ -2692,12 +2959,27 @@
       let savedSpeedBeforeHold = 1;
       let gesture = null;
 
+      function stageLocal(e, rect) {
+        // Return local coordinates aligned with the visual player orientation
+        if (isRotated) {
+          return { x: e.clientY - rect.top, y: rect.right - e.clientX, w: rect.height, h: rect.width };
+        }
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width, h: rect.height };
+      }
+
       playerStage.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('.p-top, .p-bottom, .p-error-banner')) return;
+        if (e.target.closest('.p-top-wrap, .p-bottom, .p-side-left, .p-side-right, .p-error-banner')) return;
+        if (screenLocked) {
+          showUI(true);
+          return;
+        }
         const rect = playerStage.getBoundingClientRect();
+        const pt = stageLocal(e, rect);
         gesture = {
-          startX: e.clientX,
-          startY: e.clientY,
+          startX: pt.x,
+          startY: pt.y,
+          w: pt.w,
+          h: pt.h,
           rect,
           kind: null,
           baseTime: getCurrentPlayTime(),
@@ -2717,19 +2999,20 @@
       });
 
       playerStage.addEventListener('pointermove', (e) => {
-        if (!gesture) return;
-        const dx = e.clientX - gesture.startX;
-        const dy = e.clientY - gesture.startY;
+        if (!gesture || screenLocked) return;
+        const pt = stageLocal(e, gesture.rect);
+        const dx = pt.x - gesture.startX;
+        const dy = pt.y - gesture.startY;
         if (Math.hypot(dx, dy) > 10) {
           gesture.moved = true;
           clearTimeout(holdTimer);
         }
         if (holding2x || !gesture.moved) return;
         if (!gesture.kind) {
-          gesture.kind = Math.abs(dx) > Math.abs(dy) ? 'seek' : (gesture.startX < gesture.rect.left + gesture.rect.width / 2 ? 'bright' : 'vol');
+          gesture.kind = Math.abs(dx) > Math.abs(dy) ? 'seek' : (gesture.startX < gesture.w / 2 ? 'bright' : 'vol');
         }
         if (gesture.kind === 'seek') {
-          const delta = (dx / gesture.rect.width) * 140;
+          const delta = (dx / gesture.w) * 140;
           const target = Math.max(0, Math.min(getCurrentDuration(), gesture.baseTime + delta));
           gesture.targetTime = target;
           const sign = delta >= 0 ? '+' : '';
@@ -2742,6 +3025,8 @@
         } else if (gesture.kind === 'vol') {
           const nv = Math.max(0, Math.min(1, gesture.baseVol - dy / 220));
           videoEl.volume = nv;
+          videoEl.muted = nv === 0;
+          updateAudioIcon();
           showOSD(`音量 ${Math.round(nv * 100)}%`, 0);
         }
       });
@@ -2771,8 +3056,9 @@
         }
         if (!g.moved) {
           const now = Date.now();
-          const inLeft = e.clientX < g.rect.left + g.rect.width * 0.34;
-          const inRight = e.clientX > g.rect.left + g.rect.width * 0.66;
+          const pt = stageLocal(e, g.rect);
+          const inLeft = pt.x < g.w * 0.34;
+          const inRight = pt.x > g.w * 0.66;
           if (now - lastTapTime < 280 && (inLeft || inRight)) {
             clearTimeout(tapTimer);
             lastTapTime = 0;
@@ -2831,9 +3117,9 @@
         location.href = scheme;
       }
 
-      document.getElementById('pExternalBtn').addEventListener('click', () => {
+      function openExternalSheet() {
         openSheet(`
-          <div class="sheet-title">用外部播放器打开</div>
+          <div class="sheet-title">外部播放器 / 直链</div>
           <div class="sheet-list">
             <button class="sheet-item" data-ext="outplayer"><span>Outplayer（推荐）</span><small>免费无广告 · 自动编码链接</small></button>
             <button class="sheet-item" data-ext="vlc"><span>VLC media player</span><small>开源全能 · 硬解软解通吃</small></button>
@@ -2852,7 +3138,16 @@
             }
           });
         });
-      });
+      }
+
+      function cycleFitMode() {
+        const modes = [['contain', '适应'], ['cover', '填充'], ['fill', '拉伸']];
+        const i = (modes.findIndex((m) => m[0] === fitMode) + 1) % modes.length;
+        fitMode = modes[i][0];
+        videoEl.className = fitMode === 'contain' ? '' : fitMode;
+        pFitBtn.classList.toggle('active', fitMode !== 'contain');
+        showOSD(`画面：${modes[i][1]}`, 700);
+      }
 
       // Player button bindings
       document.getElementById('pCloseBtn').addEventListener('click', closePlayer);
@@ -2860,25 +3155,29 @@
       document.getElementById('errRemuxBtn').addEventListener('click', () => activeItem && openPlayer(activeItem.path, 'remux'));
       document.getElementById('errOutplayerBtn').addEventListener('click', () => launchExternal('outplayer'));
       document.getElementById('errVlcBtn').addEventListener('click', () => launchExternal('vlc'));
+      document.getElementById('pExternalBtn').addEventListener('click', openExternalSheet);
+
       const pPlayBtn = document.getElementById('pPlayBtn');
       pPlayBtn.addEventListener('click', togglePlayPause);
-      document.getElementById('pBack10Btn').addEventListener('click', () => { setCurrentPlayTime(getCurrentPlayTime() - 10); showOSD('« 10s', 600); });
-      document.getElementById('pFwd10Btn').addEventListener('click', () => { setCurrentPlayTime(getCurrentPlayTime() + 10); showOSD('10s »', 600); });
-      document.getElementById('pPrevBtn').addEventListener('click', () => playAdjacent(-1));
-      document.getElementById('pNextBtn').addEventListener('click', () => playAdjacent(1));
-      pFavBtn.addEventListener('click', () => activeItem && toggleFavorite(activeItem.path));
-      pRemuxBtn.addEventListener('click', () => {
-        if (!activeItem) return;
-        openPlayer(activeItem.path, activeMode === 'remux' ? 'direct' : 'remux');
+      document.getElementById('pBack10Btn').addEventListener('click', () => { setCurrentPlayTime(getCurrentPlayTime() - 10); showOSD('« 10s', 600); showUI(true); });
+      document.getElementById('pFwd10Btn').addEventListener('click', () => { setCurrentPlayTime(getCurrentPlayTime() + 10); showOSD('10s »', 600); showUI(true); });
+      pFitBtn.addEventListener('click', cycleFitMode);
+
+      // Toggle remaining time on duration click
+      pDuration.addEventListener('click', () => {
+        showRemaining = !showRemaining;
+        updateScrubberUI();
       });
-      pFitBtn.addEventListener('click', () => {
-        const modes = [['contain', '适应'], ['cover', '填充'], ['fill', '拉伸']];
-        const i = (modes.findIndex((m) => m[0] === fitMode) + 1) % modes.length;
-        fitMode = modes[i][0];
-        videoEl.className = fitMode === 'contain' ? '' : fitMode;
-        pFitBtn.textContent = modes[i][1];
-        showOSD(`画面：${modes[i][1]}`, 700);
+
+      // AirPlay / Cast
+      pAirplayBtn.addEventListener('click', () => {
+        if (videoEl.webkitShowPlaybackTargetPicker && activeMode !== 'demo') {
+          try { videoEl.webkitShowPlaybackTargetPicker(); return; } catch (e) {}
+        }
+        toast('请使用 Safari / 系统控制中心 AirPlay 投屏');
       });
+
+      // Picture in Picture
       document.getElementById('pPipBtn').addEventListener('click', async () => {
         try {
           if (videoEl.webkitSupportsPresentationMode) {
@@ -2892,12 +3191,101 @@
           }
         } catch (e) { toast('当前浏览器不支持画中画'); }
       });
-      document.getElementById('pFullBtn').addEventListener('click', () => {
-        if (videoEl.webkitEnterFullscreen && activeMode !== 'demo') {
-          try { videoEl.webkitEnterFullscreen(); return; } catch (e) {}
+
+      // Screen Lock (floating middle-left)
+      pLockBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        screenLocked = !screenLocked;
+        updateLockUI();
+        showOSD(screenLocked ? '屏幕已锁定' : '已解锁', 800);
+        showUI(true);
+      });
+
+      // Rotate / Landscape toggle (floating middle-right)
+      pRotateBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (document.fullscreenElement && screen.orientation?.lock) {
+          const wantLand = window.innerHeight > window.innerWidth;
+          screen.orientation.lock(wantLand ? 'landscape' : 'portrait').catch(() => {
+            applyRotateState(!isRotated);
+          });
+        } else {
+          applyRotateState(!isRotated);
         }
-        if (document.fullscreenElement) document.exitFullscreen?.();
-        else playerModal.requestFullscreen?.().catch(() => toast('已处于全屏模式'));
+        showOSD(isRotated ? '已切换横屏' : '已恢复竖屏', 700);
+        showUI(true);
+      });
+
+      // Playlist / Episodes sheet (bottom-left)
+      pListBtn.addEventListener('click', () => {
+        const pool = siblingVideos.length ? siblingVideos : collectShowcaseVideos();
+        if (!pool.length) return toast('当前目录没有其他视频');
+        openSheet(`
+          <div class="sheet-title">播放列表（${pool.length}）</div>
+          <div class="sheet-list" style="max-height:52vh; overflow-y:auto;">
+            ${pool.map((it) => {
+              const cur = activeItem && activeItem.path === it.path;
+              return `<button class="sheet-item" data-pick="${escapeHtml(it.path)}" style="${cur ? 'border-color:rgba(45,212,191,0.45);background:var(--accent-dim);color:var(--accent);' : ''}">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78%;">${escapeHtml(cleanName(it.name))}</span>
+                <small>${cur ? '播放中' : escapeHtml(formatSize(it.size))}</small>
+              </button>`;
+            }).join('')}
+          </div>
+        `);
+        sheetBody.querySelectorAll('[data-pick]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const p = btn.dataset.pick;
+            closeSheet();
+            persistProgress();
+            openPlayer(p);
+          });
+        });
+      });
+
+      // Audio / Mute toggle (bottom-right)
+      pAudioBtn.addEventListener('click', () => {
+        videoEl.muted = !videoEl.muted;
+        updateAudioIcon();
+        showOSD(videoEl.muted ? '已静音' : '已开启声音', 700);
+        showUI(true);
+      });
+
+      // More Settings Gear sheet (bottom-right)
+      pMoreBtn.addEventListener('click', () => {
+        const isFav = activeItem && state.favorites.includes(activeItem.path);
+        const canRemux = hasBackend && hasFfmpeg && activeItem && !activeItem.demo;
+        const fitLabel = fitMode === 'contain' ? '适应' : fitMode === 'cover' ? '填充' : '拉伸';
+        openSheet(`
+          <div class="sheet-title">播放选项</div>
+          <div class="sheet-list">
+            <button class="sheet-item" data-more="fav"><span>${isFav ? '取消收藏' : '加入收藏'}</span><small>${isFav ? '★ 已收藏' : '☆ 未收藏'}</small></button>
+            <button class="sheet-item" data-more="prev"><span>上一集</span><small>切换同目录前一个</small></button>
+            <button class="sheet-item" data-more="next"><span>下一集</span><small>切换同目录后一个</small></button>
+            <button class="sheet-item" data-more="fit"><span>画面缩放</span><small>当前：${fitLabel}</small></button>
+            ${canRemux ? `<button class="sheet-item" data-more="remux"><span>${activeMode === 'remux' ? '切回直连播放' : '切换 ffmpeg 转封装'}</span><small>${activeMode === 'remux' ? '转封装中' : 'MKV/AVI 推荐'}</small></button>` : ''}
+            <button class="sheet-item" data-more="nativefs"><span>系统原生全屏</span><small>iOS 系统播放器</small></button>
+            <button class="sheet-item" data-more="external"><span>外部播放器打开</span><small>Outplayer / VLC</small></button>
+          </div>
+        `);
+        sheetBody.querySelectorAll('[data-more]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.more;
+            closeSheet();
+            if (k === 'fav' && activeItem) toggleFavorite(activeItem.path);
+            if (k === 'prev') playAdjacent(-1);
+            if (k === 'next') playAdjacent(1);
+            if (k === 'fit') cycleFitMode();
+            if (k === 'remux' && activeItem) openPlayer(activeItem.path, activeMode === 'remux' ? 'direct' : 'remux');
+            if (k === 'external') openExternalSheet();
+            if (k === 'nativefs') {
+              if (videoEl.webkitEnterFullscreen && activeMode !== 'demo') {
+                try { videoEl.webkitEnterFullscreen(); return; } catch (e) {}
+              }
+              if (document.fullscreenElement) document.exitFullscreen?.();
+              else playerModal.requestFullscreen?.().catch(() => toast('已处于全屏模式'));
+            }
+          });
+        });
       });
 
       // Keyboard shortcuts
@@ -3015,8 +3403,14 @@
         toast(state.settings.demoMode ? '已切回演示模式' : '已切换为真实 NAS 模式');
       });
 
-      ['swResume', 'swAutoNext', 'swRemux'].forEach((id) => {
-        const keyMap = { swResume: 'autoResume', swAutoNext: 'autoNext', swRemux: 'autoRemux' };
+      ['swResume', 'swAutoNext', 'swRemux', 'swAutoFull', 'swAutoLand'].forEach((id) => {
+        const keyMap = {
+          swResume: 'autoResume',
+          swAutoNext: 'autoNext',
+          swRemux: 'autoRemux',
+          swAutoFull: 'autoFullscreen',
+          swAutoLand: 'autoLandscape',
+        };
         document.getElementById(id).addEventListener('click', (e) => {
           const k = keyMap[id];
           state.settings[k] = !state.settings[k];
