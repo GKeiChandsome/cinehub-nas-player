@@ -1113,36 +1113,12 @@
     }
 
     .p-top-wrap {
-      padding: max(8px, var(--safe-top)) max(18px, var(--safe-left, 0px)) 24px max(18px, var(--safe-right, 0px));
-      background: linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.28) 65%, transparent 100%);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      padding: max(12px, var(--safe-top)) max(18px, env(safe-area-inset-right, 0px)) 24px max(18px, env(safe-area-inset-left, 0px));
+      background: linear-gradient(180deg, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.22) 65%, transparent 100%);
       transition: opacity 0.2s ease;
     }
     .player-modal.rotated .p-top-wrap {
-      padding: 12px 26px 24px 26px;
-    }
-
-    .p-statusbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      font-size: 12px;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.9);
-      line-height: 1.2;
-      padding: 0 4px;
-    }
-
-    .p-status-left, .p-status-right {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-      white-space: nowrap;
-      color: rgba(255,255,255,0.88);
+      padding: 14px 26px 24px 26px;
     }
 
     .p-title {
@@ -1151,23 +1127,25 @@
       text-align: center;
       font-size: 13px;
       font-weight: 500;
-      color: rgba(255,255,255,0.92);
+      color: rgba(255,255,255,0.9);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      padding: 0 6px;
     }
 
     .p-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .p-top-right {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     /* Circular dark glass button */
@@ -1643,6 +1621,13 @@
           </div>
           <div class="setting-row">
             <div>
+              <div class="setting-label">iOS 原生真全屏（隐藏状态栏与地址栏）</div>
+              <div class="setting-desc">在普通 Safari 打开也彻底隐藏系统状态栏和地址栏（切换系统控件）</div>
+            </div>
+            <button class="switch" id="swNativeFs" aria-label="iOS原生真全屏"></button>
+          </div>
+          <div class="setting-row">
+            <div>
               <div class="setting-label">默认播放倍速</div>
               <div class="setting-desc">新打开影片时的初始速度</div>
             </div>
@@ -1717,20 +1702,13 @@
       </div>
 
       <div class="p-ui" id="playerUI">
-        <!-- Top Status Bar + Circular Controls -->
+        <!-- Single-row Immersive Top Controls -->
         <div class="p-top-wrap">
-          <div class="p-statusbar">
-            <div class="p-status-left tabular" id="pClock">00:00</div>
-            <div class="p-title" id="pTitle">视频标题</div>
-            <div class="p-status-right tabular" id="pNetStatus">
-              <span id="pQualityText">HD</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></svg>
-            </div>
-          </div>
           <div class="p-top">
             <button class="p-circle" id="pCloseBtn" aria-label="关闭">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
+            <div class="p-title" id="pTitle">视频标题</div>
             <div class="p-top-right">
               <button class="p-circle" id="pAirplayBtn" aria-label="隔空播放" title="AirPlay 投屏">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/><path d="m12 15 5 6H7l5-6z" fill="currentColor" stroke="none"/></svg>
@@ -1907,6 +1885,7 @@
           autoRemux: true,
           autoFullscreen: true,
           autoLandscape: false,
+          nativeFullscreen: false,
           defaultSpeed: 1,
           demoMode: true,
         },
@@ -1960,8 +1939,6 @@
       const pPlayIcon = document.getElementById('pPlayIcon');
       const pSpeedBtn = document.getElementById('pSpeedBtn');
       const pFitBtn = document.getElementById('pFitBtn');
-      const pClock = document.getElementById('pClock');
-      const pQualityText = document.getElementById('pQualityText');
       const pLockBtn = document.getElementById('pLockBtn');
       const pLockIcon = document.getElementById('pLockIcon');
       const pRotateBtn = document.getElementById('pRotateBtn');
@@ -1970,10 +1947,10 @@
       const pAudioBtn = document.getElementById('pAudioBtn');
       const pAudioIcon = document.getElementById('pAudioIcon');
       const pMoreBtn = document.getElementById('pMoreBtn');
+      const themeColorMeta = document.querySelector('meta[name="theme-color"]');
       let screenLocked = false;
       let isRotated = false;
       let showRemaining = false;
-      let clockTimer = null;
       const osdCenter = document.getElementById('osdCenter');
       const pSpinner = document.getElementById('pSpinner');
       let scrubbing = false;
@@ -2593,10 +2570,11 @@
         if (currentTab === 'collections') renderCollections();
       }
 
-      function updateClock() {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
-        pClock.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      function setImmersiveChrome(on) {
+        const color = on ? '#000000' : '#0b0d10';
+        if (themeColorMeta) themeColorMeta.setAttribute('content', color);
+        document.documentElement.style.background = color;
+        document.body.style.background = color;
       }
 
       function updateLockUI() {
@@ -2722,7 +2700,7 @@
         playerUI.classList.remove('hidden');
         clearTimeout(uiTimer);
         if (autoHide && isCurrentlyPlaying()) {
-          uiTimer = setTimeout(() => playerUI.classList.add('hidden'), 3400);
+          uiTimer = setTimeout(() => playerUI.classList.add('hidden'), 2200);
         }
       }
 
@@ -2767,14 +2745,41 @@
         saveState();
       }
 
+      function syncRotatedSize() {
+        if (!isRotated) {
+          playerModal.style.width = '';
+          playerModal.style.height = '';
+          return;
+        }
+        const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+        const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        playerModal.style.width = Math.round(vh) + 'px';
+        playerModal.style.height = Math.round(vw) + 'px';
+      }
+
       function applyRotateState(on) {
         isRotated = !!on;
         playerModal.classList.toggle('rotated', isRotated);
         pRotateBtn.classList.toggle('active', isRotated);
+        syncRotatedSize();
+      }
+
+      window.addEventListener('resize', () => {
+        if (!isRotated) return;
+        // If user physically rotated phone to landscape, undo simulated rotation
+        if (window.innerWidth > window.innerHeight) {
+          applyRotateState(false);
+        } else {
+          syncRotatedSize();
+        }
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncRotatedSize);
       }
 
       function enterAutoFullscreen() {
         if (state.settings.autoFullscreen === false) return;
+        if (state.settings.nativeFullscreen) return; // handled by videoEl.webkitEnterFullscreen
         const reqFs = playerModal.requestFullscreen || playerModal.webkitRequestFullscreen;
         if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
           try {
@@ -2813,11 +2818,7 @@
         currentSpeed = Number(state.settings.defaultSpeed) || 1;
         pSpeedBtn.textContent = (currentSpeed % 1 === 0 ? String(currentSpeed) : currentSpeed.toFixed(2).replace(/0$/, '')) + 'x';
         pTitle.textContent = cleanName(item.name);
-        pQualityText.textContent = qualityTag(item.name);
         playerError.classList.remove('show');
-        updateClock();
-        clearInterval(clockTimer);
-        clockTimer = setInterval(updateClock, 20000);
 
         const isRemuxExt = REMUX_EXTS.includes(extOf(item.name));
 
@@ -2835,6 +2836,7 @@
 
         playerModal.classList.add('open');
         document.body.style.overflow = 'hidden';
+        setImmersiveChrome(true);
         enterAutoFullscreen();
 
         if (activeMode === 'demo') {
@@ -2865,6 +2867,9 @@
               showOSD(`已从 ${formatTime(startAt)} 转封装续播`, 1600);
             }
             videoEl.play().catch(() => {});
+            if (state.settings.nativeFullscreen && typeof videoEl.webkitEnterFullscreen === 'function') {
+              try { videoEl.webkitEnterFullscreen(); } catch (e) {}
+            }
           };
           videoEl.play().catch(() => {});
         }
@@ -2878,7 +2883,6 @@
       function closePlayer() {
         persistProgress();
         clearInterval(saveTimer);
-        clearInterval(clockTimer);
         clearTimeout(uiTimer);
         clearTimeout(seekCoalesceTimer);
         streamTriedProxy = false;
@@ -2896,6 +2900,7 @@
         screenLocked = false;
         updateLockUI();
         applyRotateState(false);
+        setImmersiveChrome(false);
         try { screen.orientation?.unlock?.(); } catch (e) {}
         if (document.fullscreenElement) {
           document.exitFullscreen?.().catch(() => {});
@@ -2909,6 +2914,13 @@
         if (currentTab === 'library') renderLibrary();
         if (currentTab === 'collections') renderCollections();
       }
+
+      videoEl.addEventListener('webkitendfullscreen', () => {
+        persistProgress();
+        if (state.settings.nativeFullscreen && playerModal.classList.contains('open')) {
+          closePlayer();
+        }
+      });
 
       function togglePlayPause() {
         if (activeMode === 'demo') {
@@ -3559,13 +3571,14 @@
         toast(state.settings.demoMode ? '已切回演示模式' : '已切换为真实 NAS 模式');
       });
 
-      ['swResume', 'swAutoNext', 'swRemux', 'swAutoFull', 'swAutoLand'].forEach((id) => {
+      ['swResume', 'swAutoNext', 'swRemux', 'swAutoFull', 'swAutoLand', 'swNativeFs'].forEach((id) => {
         const keyMap = {
           swResume: 'autoResume',
           swAutoNext: 'autoNext',
           swRemux: 'autoRemux',
           swAutoFull: 'autoFullscreen',
           swAutoLand: 'autoLandscape',
+          swNativeFs: 'nativeFullscreen',
         };
         document.getElementById(id).addEventListener('click', (e) => {
           const k = keyMap[id];

@@ -1,4 +1,4 @@
-const CACHE = 'cinehub-v4';
+const CACHE = 'cinehub-v5';
 const SHELL = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
