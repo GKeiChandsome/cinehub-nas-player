@@ -1719,6 +1719,9 @@
               <button class="p-circle" id="pPipBtn" aria-label="画中画" title="画中画">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="11" y="10" width="8" height="6" rx="1.2" fill="currentColor" stroke="none"/></svg>
               </button>
+              <button class="p-circle" id="pTrueFsBtn" aria-label="隐藏状态栏真全屏" title="原生真全屏（隐藏状态栏）">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -2855,6 +2858,15 @@
           stopDemoLoop();
           demoCanvas.style.display = 'none';
           videoEl.style.display = 'block';
+          const useNativeFs = !!state.settings.nativeFullscreen;
+          videoEl.playsInline = !useNativeFs;
+          if (useNativeFs) {
+            videoEl.removeAttribute('playsinline');
+            videoEl.removeAttribute('webkit-playsinline');
+          } else {
+            videoEl.setAttribute('playsinline', '');
+            videoEl.setAttribute('webkit-playsinline', '');
+          }
           if (activeMode === 'remux') remuxOffset = startAt;
           videoEl.src = playableStreamUrl(item, activeMode);
           videoEl.playbackRate = currentSpeed;
@@ -2867,7 +2879,7 @@
               showOSD(`已从 ${formatTime(startAt)} 转封装续播`, 1600);
             }
             videoEl.play().catch(() => {});
-            if (state.settings.nativeFullscreen && typeof videoEl.webkitEnterFullscreen === 'function') {
+            if (useNativeFs && typeof videoEl.webkitEnterFullscreen === 'function' && !videoEl.webkitDisplayingFullscreen) {
               try { videoEl.webkitEnterFullscreen(); } catch (e) {}
             }
           };
@@ -3358,6 +3370,31 @@
             toast('演示画布暂不支持画中画，真实视频支持');
           }
         } catch (e) { toast('当前浏览器不支持画中画'); }
+      });
+
+      // One-tap True Fullscreen (synchronously inside user gesture to hide iOS status bar & Dynamic Island)
+      document.getElementById('pTrueFsBtn').addEventListener('click', () => {
+        if (activeMode !== 'demo' && typeof videoEl.webkitEnterFullscreen === 'function') {
+          applyRotateState(false);
+          try {
+            videoEl.webkitEnterFullscreen();
+            return;
+          } catch (e) {
+            // If tapped while still buffering metadata, drop playsinline & play() inside this user gesture
+            videoEl.playsInline = false;
+            videoEl.removeAttribute('playsinline');
+            videoEl.removeAttribute('webkit-playsinline');
+            videoEl.play().catch(() => {});
+            return;
+          }
+        }
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        } else {
+          const req = playerModal.requestFullscreen || playerModal.webkitRequestFullscreen;
+          if (req) req.call(playerModal)?.catch?.(() => toast('已处于全屏模式'));
+          else toast('请关闭竖屏锁并横握手机以隐藏状态栏');
+        }
       });
 
       // Screen Lock (floating middle-left)
